@@ -6,7 +6,7 @@
 #       sudo bash setting.sh set NAS_IP=192.168.1.50 BWLIMIT=30m           一行改值
 set -uo pipefail
 export LC_ALL=C.UTF-8
-VERSION=2026.12.30
+VERSION=2026.12.30.1
 HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd -P)
 PROG=$HERE/scripts
 ETC=/etc; BIN=/usr/local/bin; LIB=/usr/local/lib; MOUNTS=/proc/self/mounts

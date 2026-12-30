@@ -14,7 +14,7 @@ FROM=${NOTIFY_FROM:-$NOTIFY_MAIL}   # 沒指定寄件人，就用收件信箱
 [[ $EUID -eq 0 ]] || { echo "請用 root 執行" >&2; exit 20; }
 mkdir -p "$STATE_DIR" || exit 20
 exec 9>"$STATE_DIR/lock" || exit 20
-flock -n 9 || exit 0
+[[ ${1:-} == test ]] || flock -n 9 || exit 0   # 測試通知不用等檢查跑完，否則會沒寄出卻回報成功
 log() { printf '%s %s\n' "$(date '+%F %T')" "$*" | tee -a "$LOG_FILE" >&2; }
 
 to_json() {   # 把文字變成 {"text": "..."}
