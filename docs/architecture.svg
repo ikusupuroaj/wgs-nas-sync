@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 620" width="100%" role="img" aria-labelledby="wgs-architecture-title wgs-architecture-desc">
+<title id="wgs-architecture-title">P2i、NAS、HPE 三台機器的程式與資料方向</title>
+<desc id="wgs-architecture-desc">P2i 把 NAS 空間掛載成資料夾，由同步程式把定序資料存到空間 1，HPE 由取回程式核對後放進本機，分析完再由同一支同步程式把成果存到 NAS 空間 2；NAS 不執行任何我們的程式。兩台主機另有 setting.sh、wgs-nas.sh、wgs-notify.sh；fake-sequencer.sh 與 fake-analysis.sh 只用於測試機。</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#666666"/></marker><marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#E95420"/></marker><marker id="arrow-danger" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#C7162B"/></marker></defs>
+<rect width="960" height="620" fill="#F7F7F7"/>
+<text x="32" y="32" fill="#77216F" font-size="10" font-weight="700" font-family="'Ubuntu Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="start" letter-spacing="0.14em">WGS PIPELINE · ARCHITECTURE</text>
+<text x="32" y="60" fill="#2C001E" font-size="22" font-weight="700" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">三台機器各放什麼程式、資料往哪裡走</text>
+
+<rect x="32" y="84" width="248" height="456" rx="8" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/><text x="48" y="110" fill="#77216F" font-size="14" font-weight="700" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">P2i 定序儀</text>
+<rect x="372" y="84" width="216" height="456" rx="8" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/><text x="388" y="110" fill="#77216F" font-size="14" font-weight="700" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">NAS（只提供空間）</text>
+<rect x="680" y="84" width="248" height="456" rx="8" fill="#FFFFFF" stroke="#D9D9D9" stroke-width="1"/><text x="696" y="110" fill="#77216F" font-size="14" font-weight="700" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">HPE 分析伺服器</text>
+<path d="M 156,192 V 232" fill="none" stroke="#666666" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M 156,296 V 336" fill="none" stroke="#666666" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M 804,192 V 232" fill="none" stroke="#666666" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M 804,296 V 336" fill="none" stroke="#666666" stroke-width="1.4" marker-end="url(#arrow)"/>
+<path d="M 264,368 H 336 Q 344,368 344,360 V 168 Q 344,160 352,160 H 388" fill="none" stroke="#E95420" stroke-width="1.8" marker-end="url(#arrow-accent)"/>
+<path d="M 572,160 H 696" fill="none" stroke="#E95420" stroke-width="1.8" marker-end="url(#arrow-accent)"/>
+<path d="M 696,368 H 572" fill="none" stroke="#E95420" stroke-width="1.8" marker-end="url(#arrow-accent)"/>
+<rect x="285.0" y="255" width="50" height="18" rx="2" fill="#F7F7F7"/><text x="310" y="269" fill="#A33A12" font-size="13" font-weight="700" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="middle">① 傳送</text>
+<rect x="604.0" y="134" width="60" height="18" rx="2" fill="#F7F7F7"/><text x="634" y="148" fill="#A33A12" font-size="13" font-weight="700" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="middle">② 取回</text>
+<rect x="604.0" y="342" width="60" height="18" rx="2" fill="#F7F7F7"/><text x="634" y="356" fill="#A33A12" font-size="13" font-weight="700" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="middle">③ 存回</text>
+<rect x="48" y="128" width="216" height="64" rx="6" fill="#FFFFFF" stroke="#666666" stroke-width="1"/>
+<text x="156.0" y="156.0" fill="#111111" font-size="14" font-weight="700" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="middle">定序軟體</text>
+<text x="156.0" y="176.0" fill="#666666" font-size="12" font-weight="400" font-family="'Ubuntu Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">寫出一批一批的資料</text>
+<rect x="48" y="232" width="216" height="64" rx="6" fill="#FFFFFF" stroke="#666666" stroke-width="1"/>
+<text x="156.0" y="260.0" fill="#111111" font-size="14" font-weight="700" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="middle">本機硬碟</text>
+<text x="156.0" y="280.0" fill="#666666" font-size="12" font-weight="400" font-family="'Ubuntu Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">/data/runs</text>
+<rect x="48" y="336" width="216" height="64" rx="6" fill="#FDF1EC" stroke="#E95420" stroke-width="1.4"/>
+<text x="156.0" y="364.0" fill="#111111" font-size="14" font-weight="700" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="middle">同步程式</text>
+<text x="156.0" y="384.0" fill="#666666" font-size="12" font-weight="400" font-family="'Ubuntu Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">batch-sync.sh</text>
+<rect x="388" y="128" width="184" height="64" rx="6" fill="#FFFFFF" stroke="#666666" stroke-width="1"/>
+<text x="480.0" y="156.0" fill="#111111" font-size="14" font-weight="700" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="middle">空間 1：原始資料</text>
+<text x="480.0" y="176.0" fill="#666666" font-size="12" font-weight="400" font-family="'Ubuntu Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">/volume1/space1</text>
+<rect x="388" y="336" width="184" height="64" rx="6" fill="#FFFFFF" stroke="#666666" stroke-width="1"/>
+<text x="480.0" y="364.0" fill="#111111" font-size="14" font-weight="700" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="middle">空間 2：分析成果</text>
+<text x="480.0" y="384.0" fill="#666666" font-size="12" font-weight="400" font-family="'Ubuntu Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">/volume1/space2</text>
+<rect x="696" y="128" width="216" height="64" rx="6" fill="#FFFFFF" stroke="#666666" stroke-width="1"/>
+<text x="804.0" y="156.0" fill="#111111" font-size="14" font-weight="700" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="middle">取回程式</text>
+<text x="804.0" y="176.0" fill="#666666" font-size="12" font-weight="400" font-family="'Ubuntu Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">batch-fetch.sh</text>
+<rect x="696" y="232" width="216" height="64" rx="6" fill="#FFFFFF" stroke="#666666" stroke-width="1"/>
+<text x="804.0" y="260.0" fill="#111111" font-size="14" font-weight="700" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="middle">分析軟體</text>
+<text x="804.0" y="280.0" fill="#666666" font-size="12" font-weight="400" font-family="'Ubuntu Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">/data/work → /data/results</text>
+<rect x="696" y="336" width="216" height="64" rx="6" fill="#FDF1EC" stroke="#E95420" stroke-width="1.4"/>
+<text x="804.0" y="364.0" fill="#111111" font-size="14" font-weight="700" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="middle">同步程式</text>
+<text x="804.0" y="384.0" fill="#666666" font-size="12" font-weight="400" font-family="'Ubuntu Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="middle">batch-sync.sh</text>
+<line x1="32" y1="564" x2="928" y2="564" stroke="#D9D9D9" stroke-width="0.8"/>
+<line x1="32" y1="588" x2="64" y2="588" stroke="#E95420" stroke-width="1.8"/>
+<text x="74" y="593" fill="#333333" font-size="12" font-weight="400" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">rsync 讀寫 NFS 掛載的 NAS 空間</text>
+<line x1="308" y1="588" x2="340" y2="588" stroke="#666666" stroke-width="1.4"/>
+<text x="350" y="593" fill="#333333" font-size="12" font-weight="400" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">同一台機器內</text>
+<text x="928" y="593" fill="#666666" font-size="12" font-weight="400" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="end">兩台用同一支 batch-sync.sh，只有設定檔不同</text>
+<line x1="48" y1="420" x2="264" y2="420" stroke="#D9D9D9" stroke-width="1"/>
+<text x="48" y="442" fill="#77216F" font-size="12" font-weight="700" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">同一台還有這些程式</text>
+<text x="48" y="464" fill="#333333" font-size="12" font-weight="400" font-family="'Ubuntu Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="start">setting.sh</text>
+<text x="264" y="464" fill="#666666" font-size="12" font-weight="400" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="end">設定與安裝</text>
+<text x="48" y="484" fill="#333333" font-size="12" font-weight="400" font-family="'Ubuntu Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="start">wgs-nas.sh</text>
+<text x="264" y="484" fill="#666666" font-size="12" font-weight="400" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="end">檢查 NAS</text>
+<text x="48" y="504" fill="#333333" font-size="12" font-weight="400" font-family="'Ubuntu Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="start">wgs-notify.sh</text>
+<text x="264" y="504" fill="#666666" font-size="12" font-weight="400" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="end">失敗通知</text>
+<text x="48" y="524" fill="#333333" font-size="12" font-weight="400" font-family="'Ubuntu Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="start">fake-sequencer.sh</text>
+<text x="264" y="524" fill="#666666" font-size="12" font-weight="400" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="end">只限測試機</text>
+<line x1="696" y1="420" x2="912" y2="420" stroke="#D9D9D9" stroke-width="1"/>
+<text x="696" y="442" fill="#77216F" font-size="12" font-weight="700" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">同一台還有這些程式</text>
+<text x="696" y="464" fill="#333333" font-size="12" font-weight="400" font-family="'Ubuntu Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="start">setting.sh</text>
+<text x="912" y="464" fill="#666666" font-size="12" font-weight="400" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="end">設定與安裝</text>
+<text x="696" y="484" fill="#333333" font-size="12" font-weight="400" font-family="'Ubuntu Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="start">wgs-nas.sh</text>
+<text x="912" y="484" fill="#666666" font-size="12" font-weight="400" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="end">檢查 NAS</text>
+<text x="696" y="504" fill="#333333" font-size="12" font-weight="400" font-family="'Ubuntu Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="start">wgs-notify.sh</text>
+<text x="912" y="504" fill="#666666" font-size="12" font-weight="400" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="end">失敗通知</text>
+<text x="696" y="524" fill="#333333" font-size="12" font-weight="400" font-family="'Ubuntu Mono', 'SF Mono', Menlo, Consolas, monospace" text-anchor="start">fake-analysis.sh</text>
+<text x="912" y="524" fill="#666666" font-size="12" font-weight="400" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="end">只限測試機</text>
+<line x1="388" y1="420" x2="572" y2="420" stroke="#D9D9D9" stroke-width="1"/>
+<text x="388" y="442" fill="#77216F" font-size="12" font-weight="700" font-family="'Ubuntu', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif" text-anchor="start">NAS 不放我們的程式</text>
+</svg>
