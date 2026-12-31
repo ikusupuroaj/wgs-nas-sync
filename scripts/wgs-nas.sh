@@ -1,9 +1,10 @@
 # wgs-nas.sh：batch-sync.sh 與 batch-fetch.sh 共用的 NAS 掛載檢查（由程式載入，不單獨執行）
 # 需要設定：NAS_SOURCE（例如 192.0.2.10:/volume1/space1）、NAS_MOUNT、LOG_FILE
+# LAST_LOG 是最後寫進日誌的內容，用來記錄每一批沒完成的原因
 # 可省略：READ_LIMIT（從 NAS 讀取的速度上限，格式同 BWLIMIT，例如 50m；0 代表不限速）
 # 可選設定：RESERVE_GIB（保留空間）、WATCH_SECONDS（幾秒檢查一次 NAS）、WARN_REPEAT（幾秒重複警告一次）
 
-log() { printf '%s %s\n' "$(date '+%F %T')" "$*" | tee -a "$LOG_FILE" >&2; }
+log() { LAST_LOG=$*; printf '%s %s\n' "$(date '+%F %T')" "$*" | tee -a "$LOG_FILE" >&2; }
 
 READ_LIMIT=${READ_LIMIT:-50m}
 if [[ $READ_LIMIT == 0 ]]; then READ_RATE=0
@@ -11,6 +12,8 @@ elif [[ $READ_LIMIT =~ ^([1-9][0-9]{0,5})([kmg])$ ]]; then
   case ${BASH_REMATCH[2]} in k) READ_RATE=1024 ;; m) READ_RATE=1048576 ;; g) READ_RATE=1073741824 ;; esac
   READ_RATE=$((BASH_REMATCH[1] * READ_RATE))   # 每秒幾個位元組
 else log "失敗：READ_LIMIT 格式不對（${READ_LIMIT}），要像 50m"; exit 20; fi
+
+speed() { if [[ $1 == 0 ]]; then echo 不限速; else echo "限速 $1"; fi; }
 
 # NAS 的 NFS 服務（2049 埠）有沒有回應，最多等 5 秒
 nas_port() { timeout 5 bash -c 'exec 3<>"/dev/tcp/$0/2049"' "${NAS_SOURCE%%:*}" 2>/dev/null; }

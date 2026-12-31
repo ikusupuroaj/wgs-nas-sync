@@ -94,7 +94,7 @@ do_send() {
   # 執行鎖保證沒有其他同步，所以下面清掉的都是自己上次中斷留下的暫存檔
   mkdir -p "$TMP" && find "$TMP" -mindepth 1 -maxdepth 1 -type f -delete || { log "$b 失敗：NAS 無法寫入"; return 20; }
   space_ok "$dir" "$NAS_MOUNT/$b" "$NAS_MOUNT" || { log "$b 失敗：NAS 空間不足，沒有開始傳送"; return 20; }
-  log "$b 開始傳送（限速 ${BWLIMIT}）"
+  log "$b 開始傳送（$(speed "$BWLIMIT")）"
   "${RS[@]}" --stats --bwlimit="$BWLIMIT" "$dir/" "$NAS_MOUNT/$b/" >> "$LOG_FILE" 2>&1; rc=$?
   if ((rc == 0)) && [[ -s $st.bad ]]; then
     log "$b 重傳上次比對不一致的檔案"
@@ -110,7 +110,7 @@ do_verify() {
   rm -f "$st.verified"
   [[ -s $st.sha256 ]] || { log "$b 失敗：沒有 SHA-256 清單，請先執行 send"; return 20; }
   nas_ready || return 20
-  log "$b 開始從 NAS 讀回比對（限速 ${READ_LIMIT}）"
+  log "$b 開始從 NAS 讀回比對（$(speed "$READ_LIMIT")）"
   : > "$st.bad.new"
   while IFS= read -r line; do
     f=${line:66}
@@ -198,6 +198,12 @@ hint_depth() {
   [[ -z $hit ]] || log "注意：完成檔不在第 $RUN_DEPTH 層的批次資料夾裡，請檢查 RUN_DEPTH：$hit"
 }
 
+# 記下這批為什麼還沒完成，給 setting.sh status 顯示。完成就清掉
+save_reason() {
+  [[ $MODE == all ]] || return 0
+  if (($1 == 0)); then rm -f "$st.last"; else printf '%s\n' "$1" "${LAST_LOG#"$b "}" > "$st.last"; fi
+}
+
 worst=0; seen='|'
 RUN_DEPTH=${RUN_DEPTH:-1}
 [[ $RUN_DEPTH =~ ^[1-5]$ ]] || { log "失敗：RUN_DEPTH 要是 1 到 5"; exit 20; }
@@ -220,8 +226,10 @@ for path in ${paths[@]+"${paths[@]}"}; do
   ((${#b} <= 200)) || { log "失敗：批次名稱超過 200 個字：$b"; worst=20; continue; }
   [[ $seen != *"|$b|"* ]] || { log "失敗：兩個資料夾會變成同一個批次名稱：$b"; worst=20; continue; }
   seen+="$b|"
+  LAST_LOG=
   run_batch "$path"; rc=$?
   ((rc == 0 || rc == 10)) || rc=20
+  save_reason "$rc"
   ((rc > worst)) && worst=$rc
 done
 [[ -z $ONLY || -n ${found:-} ]] || { log "失敗：找不到批次 $ONLY"; exit 20; }

@@ -61,7 +61,7 @@ run_batch() {
   esac
   for x in "${NAS_EXCLUDES[@]}"; do ex+=(--exclude="$x"); done
   space_ok "$NAS_MOUNT/$b" "$IN/$b" "$WORK" || { log "$b 失敗：本機空間不足，沒有開始取回"; return 20; }
-  log "$b 開始取回（限速 ${READ_LIMIT}）"
+  log "$b 開始取回（$(speed "$READ_LIMIT")）"
   rsync -rt --whole-file --stats --bwlimit="$READ_LIMIT" --temp-dir="$WORK/.tmp" ${ex[@]+"${ex[@]}"} "$NAS_MOUNT/$b/" "$IN/$b/" >> "$LOG_FILE" 2>&1; rc=$?
   ((rc == 0)) || { log "$b 失敗：取回中斷，rsync 結束碼 $rc"; return 20; }
   log "$b 取回完成，開始核對"
@@ -80,11 +80,15 @@ fi
 
 nas_ready || exit 20
 list=$(find "$NAS_MOUNT" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort) || { log "失敗：無法讀取空間 1"; exit 20; }
+[[ $MODE == retry ]] || rm -f "$STATE_DIR"/*.last   # 舊的失敗原因，下面會重新記錄
 worst=0
 while IFS= read -r b; do
   [[ $b =~ $NAME && ( -z $ONLY || $b == "$ONLY" ) ]] || continue
   found=1
-  run_batch < /dev/null || worst=20
+  LAST_LOG=
+  # 失敗原因記在 .last，給 setting.sh status 顯示。成功就清掉
+  if run_batch < /dev/null; then rm -f "$STATE_DIR/$b.last"
+  else worst=20; printf '20\n%s\n' "${LAST_LOG#"$b "}" > "$STATE_DIR/$b.last"; fi
 done <<< "$list"
 [[ -z $ONLY || -n ${found:-} ]] || { log "失敗：NAS 上找不到批次 $ONLY"; exit 20; }
 exit "$worst"

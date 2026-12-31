@@ -6,10 +6,11 @@
 #       sudo bash setting.sh set NAS_IP=192.168.1.50 BWLIMIT=30m           一行改值
 set -uo pipefail
 export LC_ALL=C.UTF-8
-VERSION=2026.12.30.1
+VERSION=2026.12.31
 HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd -P)
 PROG=$HERE/scripts
 ETC=/etc; BIN=/usr/local/bin; LIB=/usr/local/lib; MOUNTS=/proc/self/mounts
+STATE=/var/lib; LOGS=/var/log   # 傳送紀錄與日誌的位置
 GATE=/mnt/wgs   # 大門：NAS 空間都掛在這裡面，只有 root（含 sudo）能進入
 B='# wgs-kit BEGIN（由 setting.sh 管理，不要手動修改）'; E='# wgs-kit END'
 
@@ -31,7 +32,7 @@ defaults() {
   DONE_FILE=                     # 完成檔名稱；空白代表改看 QUIET_MINUTES
   SINCE=                         # 只傳這天以後的資料；空白代表全部都傳
   EVERY=15                       # 上一輪結束後，幾分鐘再檢查一次
-  BWLIMIT=50m                    # 傳到 NAS 的速度上限，50m 約為每秒 50 MiB
+  BWLIMIT=50m                    # 傳到 NAS 的速度上限，50m 約為每秒 50 MiB；0 代表不限速
   READ_LIMIT=50m                 # 從 NAS 讀取的速度上限（讀回比對、HPE 取回）
   NOTIFY_URL=                    # 失敗時通知的 webhook 網址
   NOTIFY_MAIL=                   # 失敗時通知的信箱
@@ -68,9 +69,9 @@ about() {
     RUNS) TEXT="本機放定序資料的資料夾";
       DETAIL="定序軟體把資料存在哪裡，就填哪裡。直接放在這層的單一檔案不會被傳送"
       SAMPLE="/data/runs，底下每一批各有一個資料夾" ;;
-    RUN_DEPTH) TEXT="每次定序的資料夾在第幾層";
-      DETAIL="從上一題的資料夾往下數。大於 1 時一定要填完成檔，NAS 上的批次名稱會是各層名稱用 __ 接起來"
-      SAMPLE="1 是 /data/runs/批次；3 是 /data/實驗/樣本/批次" ;;
+    RUN_DEPTH) TEXT="定序資料夾在第幾層";
+      DETAIL="從「放定序資料的資料夾」往下數，第幾層才是一次定序的資料夾，最多 5。填 2 以上時，下一題的完成檔一定要填。不確定就填 1，裝好後用 status 看批次名稱對不對"
+      SAMPLE="上一題是 /data/runs，資料在 /data/runs/run001，填 1；上一題是 /data，資料在 /data/exp1/sample1/run001，填 3" ;;
     RESULTS) TEXT="本機放分析成果的資料夾";
       DETAIL="成品區：分析做完的結果放這裡，之後會自動送到 NAS 空間 2"
       SAMPLE="/data/results" ;;
@@ -78,7 +79,7 @@ about() {
       DETAIL="進貨區：程式會自動從 NAS 空間 1 取回原始資料，核對過才放進這裡。分析軟體從這裡讀資料"
       SAMPLE="/data/work" ;;
     DONE_FILE) TEXT="完成檔的名稱（可以不填）";
-      DETAIL="有些軟體全部做完時，會多寫一個檔案，看到它就知道可以傳了。檔名中每次會變的部分用 * 代替。不知道就留空白，不要用猜的；填錯會永遠不傳"
+      DETAIL="有些軟體全部做完時，會多寫一個檔案，程式看到它才開始傳。沒有這種檔案或不知道名稱，就留空白，改成看資料夾多久沒有變動。不要用猜的，填錯會永遠不傳。檔名中每次會變的部分用 * 代替"
       SAMPLE="不知道就留空白；檔名會變時像 final_summary_*.txt；測試機用 RUN_COMPLETE" ;;
     QUIET_MINUTES) TEXT="幾分鐘沒有變動才算寫完";
       DETAIL="沒有完成檔可以看時，資料夾連續這麼久都沒有變動，就當作寫完了"
@@ -87,8 +88,8 @@ about() {
       DETAIL="一批資料的所有檔案都在這天以前，就當作舊資料不傳。看的是檔案的修改時間。留空白代表資料夾裡的全部都傳"
       SAMPLE="2027-01-01；全部都要傳就留空白" ;;
     NOTIFY_URL) TEXT="失敗時通知的 webhook 網址（可以不填）";
-      DETAIL="失敗、NAS 沒回應、恢復正常時，會把文字送到這個網址。這台主機要連得到它。網址等同密碼，不要貼給別人"
-      SAMPLE="https://開頭，要能接收 {\"text\": \"內容\"} 格式；沒有就留空白" ;;
+      DETAIL="webhook 是聊天工具產生的專用網址，失敗、NAS 沒回應、恢復正常時，會把訊息送到那裡。沒有這種工具就留空白。這台主機要連得到它。網址等同密碼，不要貼給別人"
+      SAMPLE="https:// 開頭的網址，要能接收 {\"text\": \"內容\"} 格式；沒有就留空白" ;;
     NOTIFY_MAIL) TEXT="失敗時通知的信箱（可以不填）";
       DETAIL="失敗、NAS 沒回應、恢復正常時寄信。要給很多人就填群組信箱"
       SAMPLE="it-team@example.com；沒有就留空白" ;;
@@ -98,15 +99,15 @@ about() {
     NOTIFY_FROM) TEXT="通知信的寄件人（可以不填）";
       DETAIL="收信時看到的寄件人，方便分類。不一定要有這個信箱，但郵件主機要允許用它寄信，請先問客戶 IT"
       SAMPLE="ubuntu-alert@example.com；留空白就用收件信箱" ;;
-    EVERY) TEXT="每輪結束後，幾分鐘再檢查一次";
-      DETAIL="上一輪跑完後，隔多久再檢查有沒有新資料"
+    EVERY) TEXT="每輪做完後，隔幾分鐘再檢查一次";
+      DETAIL="程式會一直重複：檢查有沒有新資料，有就傳，做完後等這麼久再檢查一次。不是每天固定時間執行，也不能填 0"
       SAMPLE="15" ;;
     BWLIMIT) TEXT="傳到 NAS 的速度上限";
-      DETAIL="避免佔滿網路。只管傳送，讀取的上限是下一項"
-      SAMPLE="50m，約為每秒 50 MB" ;;
+      DETAIL="避免佔滿網路。只管傳送，讀取的上限是下一題。填 0 是不限速，可能影響其他人使用網路"
+      SAMPLE="50m 約為每秒 50 MB；0 是不限速" ;;
     READ_LIMIT) TEXT="從 NAS 讀取的速度上限";
-      DETAIL="傳完後讀回比對、HPE 取回資料時使用。越慢越不影響別人，但要花更久"
-      SAMPLE="50m，約為每秒 50 MB" ;;
+      DETAIL="傳完後讀回比對、HPE 取回資料時使用。越慢越不影響別人，但要花更久。填 0 是不限速"
+      SAMPLE="50m 約為每秒 50 MB；0 是不限速" ;;
     MOUNT1) TEXT="空間 1 掛載到本機哪裡";
       DETAIL="NAS 空間 1 會變成本機的這個資料夾。只有 root 和有 sudo 權限的人能進入"
       SAMPLE="/mnt/wgs/space1" ;;
@@ -171,7 +172,7 @@ check() {
     NOTIFY_MAIL|NOTIFY_FROM) [[ $v =~ ^([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+)?$ ]] || WHY="只能填一個信箱，例如 it-team@example.com" ;;
     SMTP_SERVER) [[ $v =~ ^([A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]{1,5})?)?$ ]] || WHY="格式要像 192.168.1.25:25"
       [[ -n $v || -z $NOTIFY_MAIL ]] || WHY="填了信箱就一定要填郵件主機" ;;
-    BWLIMIT|READ_LIMIT) [[ $v =~ ^[1-9][0-9]{0,5}[kmg]$ ]] || WHY="要是數字加上 k、m 或 g，例如 50m" ;;
+    BWLIMIT|READ_LIMIT) [[ $v =~ ^(0|[1-9][0-9]{0,5}[kmg])$ ]] || WHY="要是數字加上 k、m 或 g，例如 50m；不限速就填 0" ;;
     DONE_FILE) [[ $v =~ ^([A-Za-z0-9][A-Za-z0-9._-]*[*]?[A-Za-z0-9._-]*)?$ ]] || WHY="只填檔名，不含路徑、空格或中文；* 最多一個，而且不能放在開頭" ;;
     NAS_CHMOD) [[ $v =~ ^[A-Za-z0-9,=+-]*$ ]] || WHY="格式要像 D0750,F0640" ;;
     NFS_EXTRA)
@@ -226,7 +227,7 @@ shown() { if [[ $1 == NOTIFY_URL && -n $2 ]]; then echo "已設定（不顯示�
 ask() {
   local ans old=${!1}
   ASKED+=("$1"); about "$1"
-  printf '\n%s（%s）\n  說明：%s\n  範例：%s\n' "$TEXT" "$1" "$DETAIL" "$SAMPLE"
+  printf '\n%s（%s）\n  %s\n  例如：%s\n' "$TEXT" "$1" "$DETAIL" "$SAMPLE"
   while :; do
     read -r -p "  目前 [$(shown "$1" "$old")]：" ans || die "已取消，沒有存檔"
     case $ans in '') ans=$old ;; -) ans= ;; esac
@@ -282,6 +283,7 @@ do_edit() {
     if ! validate; then echo "請重新檢查，剛才填的值會保留。"; continue; fi
     printf '\n── 請確認\n'
     for v in "${ASKED[@]}"; do about "$v"; echo "${TEXT}：$(shown "$v" "${!v}")"; done
+    [[ $BWLIMIT != 0 && $READ_LIMIT != 0 ]] || echo "注意：有設定不限速，傳輸時可能佔滿網路"
     [[ $FAKE == n ]] || echo "注意：會安裝模擬程式，不可用在客戶環境"
     read -r -p "存檔嗎？（y 存檔／r 重填／其他鍵取消）：" ans || die "已取消，沒有存檔"
     case $ans in [yY]) break ;; [rR]) ;; *) die "已取消，沒有存檔" ;; esac
@@ -457,6 +459,24 @@ analysis_conf() {
   printf '%s\n' "# 由 setting.sh 產生" "WORK=$WORK" "OUT=$RESULTS" "LOG_FILE=/var/log/wgs-analysis.log" "ANALYSIS_DONE=${done//\*/test}"
 }
 
+# 日誌每週換一個新檔，保留 12 週，舊的自動壓縮。由系統內建的 logrotate 執行
+rotate_conf() {
+  cat <<CONF
+# 由 setting.sh 產生
+$LOGS/wgs-*.log {
+    su root root
+    weekly
+    rotate 12
+    nodateext
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create
+}
+CONF
+}
+
 put() {   # 從標準輸入寫檔，第二個參數是權限；第一次覆蓋別人的檔案前先備份
   [[ ! -e $1 || -e $1.before-wgs-kit ]] || grep -q "由 setting.sh 產生" "$1" || cp -p "$1" "$1.before-wgs-kit" || die "無法備份 $1"
   (umask 077; cat > "$1.new") && chmod "${2:-0644}" "$1.new" && mv "$1.new" "$1" || die "無法寫入 $1"
@@ -525,6 +545,8 @@ do_install() {
     analysis_conf | put "$ETC/wgs-analysis.conf" || exit 1
     put_units wgs-analysis "$PROG/fake-analysis.sh" 30
   fi
+  mkdir -p "$ETC/logrotate.d" && rotate_conf | put "$ETC/logrotate.d/wgs-kit" || exit 1
+  command -v logrotate > /dev/null || echo "提醒：這台主機沒有 logrotate，日誌會一直變大。請執行 sudo apt-get install -y logrotate"
   systemctl daemon-reload || die "無法重新載入 systemd"
   sync -f "$ETC"
   ok "程式已安裝，排程還沒啟用。先手動執行 ${try}，確認沒有失敗後再執行 enable"
@@ -588,7 +610,7 @@ do_uninstall() {
   done
   [[ ! -d $GATE ]] || rmdir "$GATE" 2> /dev/null || echo "提醒：$GATE 裡面還有東西，沒有移除"
   for f in batch-sync batch-fetch wgs-notify fake-sequencer fake-analysis; do rm -f "$BIN/$f.sh"; done
-  rm -f "$LIB/wgs-nas.sh" "$ETC/wgs-sync.conf" "$ETC/wgs-fetch.conf" "$ETC/wgs-notify.conf" "$ETC/wgs-analysis.conf" "$ETC/wgs-kit.conf" || die "無法移除設定"
+  rm -f "$LIB/wgs-nas.sh" "$ETC/wgs-sync.conf" "$ETC/wgs-fetch.conf" "$ETC/wgs-notify.conf" "$ETC/wgs-analysis.conf" "$ETC/logrotate.d/wgs-kit" "$ETC/wgs-kit.conf" || die "無法移除設定"
   sync -f "$ETC"
   echo "工具資料夾 $HERE 還在。確定不再使用時，再自己刪除"
   ok "已移除。套件 nfs-common、rsync、curl 沒有移除，可能有其他程式在用"
@@ -606,7 +628,7 @@ do_help() {
   install   安裝同步程式，並套用設定
   enable    啟用排程，開始自動執行
   disable   停用排程
-  status    查看設定、掛載、排程與最近紀錄
+  status    查看目前狀況、每一批的進度、設定、掛載與排程
   notify-test  送一則測試通知
   uninstall    移除捷徑、排程、設定與掛載，保留所有資料與工具資料夾
 
@@ -618,20 +640,211 @@ TXT
   for v in "${VARS[@]}"; do about "$v"; printf '\n  %s：%s\n    說明：%s\n    範例：%s\n' "$v" "$TEXT" "$DETAIL" "$SAMPLE"; done
 }
 
+# ── status：只讀這台主機自己的紀錄，不連 NAS，NAS 斷線時也不會卡住 ──
+title() { printf '\n==== %s ====\n\n' "$1"; }
+pad() {   # 補空白對齊。中文字佔兩格
+  local wide=${1//[ -~]/} n
+  n=$(($2 - ${#1} - ${#wide}))
+  printf '%s%*s' "$1" $((n > 2 ? n : 2)) ''
+}
+time_of() { date -r "$1" '+%F %T'; }
+newest() { ls -t "$1"/*.done 2> /dev/null | head -n 1; }
+# 日誌裡有日期的行，去掉 rsync 的統計。剛換新檔時，前一個檔（.1）也要看
+log_lines() { tail -qn 5000 "$LOGS/$1.log.1" "$LOGS/$1.log" 2> /dev/null | tr -d '\000' | grep -aE '^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2} '; }
+
+# 程式現在有沒有在執行。NOW 是這次執行的最新進度，NOW_B 是正在處理的批次
+running() {   # 程式、日誌
+  local pid age since lines
+  NOW=; NOW_B=
+  pid=$(pgrep -o -f "^([^ ]*/)?bash [^ ]*/$1\.sh") || return 1
+  age=$(ps -o etimes= -p "$pid" | tr -d ' ')
+  [[ $age =~ ^[0-9]+$ ]] || return 1   # 剛好結束了
+  since=$(date -d "-$((age + 1)) seconds" '+%F %T')
+  lines=$(log_lines "$2" | awk -v s="$since" 'substr($0, 1, 19) >= s')
+  NOW=$(tail -n 1 <<< "$lines"); NOW=${NOW:20}
+  lines=$(grep -vE '警告：|NAS 已恢復' <<< "$lines" | tail -n 1); lines=${lines:20}
+  case $lines in *" 已靜止"*|*" 建立 "*|*" 開始"*|*" 重傳"*|*" 傳送完成"*|*" 取回完成"*|*" 比對一致"*) NOW_B=${lines%% *} ;; esac
+  return 0
+}
+
+show_now() {   # 中文名稱、程式、日誌
+  running "$2" "$3" || return 1
+  if [[ -n $NOW_B ]]; then echo "正在${1}：${NOW}"; else echo "正在檢查有沒有要$1的資料"; fi
+}
+
+last_failure() {   # 日誌、服務
+  local line b f at
+  line=$(log_lines "$1" | grep -E '失敗|異常' | tail -n 1)
+  [[ -n $line ]] || return 1
+  at=${line:0:19}; line=${line:20}; b=${line%% *}; f=$STATE/$1/$b.done
+  if [[ $b =~ ^[A-Za-z0-9._-]+$ && -e $f && $(time_of "$f") > "$at" ]]; then line+="（之後已完成）"
+  elif [[ $line == 失敗：NAS* && $(systemctl show -p Result "$1.service") == Result=success ]]; then line+="（之後已恢復）"; fi
+  echo "$at $line"
+}
+
+show_summary() {
+  local busy=1 f line any=
+  CUR_SYNC=; CUR_FETCH=
+  show_now 傳送 batch-sync wgs-sync && { busy=0; CUR_SYNC=$NOW_B; }
+  if [[ $ROLE == hpe ]]; then
+    show_now 取回 batch-fetch wgs-fetch && { busy=0; CUR_FETCH=$NOW_B; }
+    [[ $FAKE == y ]] && show_now 分析 fake-analysis wgs-analysis && busy=0
+  fi
+  if ((busy)); then
+    if [[ $ROLE == p2i ]]; then echo "目前沒有在傳送"
+    elif [[ $FAKE == y ]]; then echo "目前沒有在傳送、取回或分析"
+    else echo "目前沒有在傳送或取回"; fi
+  fi
+  if [[ $ROLE == hpe ]]; then
+    f=$(newest "$STATE/wgs-fetch"); echo "最近取回：$(if [[ -n $f ]]; then f=${f##*/}; echo "${f%.done}（$(time_of "$STATE/wgs-fetch/$f")）"; else echo 還沒有; fi)"
+  fi
+  f=$(newest "$STATE/wgs-sync"); echo "最近放到 NAS：$(if [[ -n $f ]]; then f=${f##*/}; echo "${f%.done}（$(time_of "$STATE/wgs-sync/$f")）"; else echo 還沒有; fi)"
+  if line=$(last_failure wgs-sync wgs-sync); then echo "最近的傳送失敗：${line}"; any=1; fi
+  if [[ $ROLE == hpe ]] && line=$(last_failure wgs-fetch wgs-fetch); then echo "最近的取回失敗：${line}"; any=1; fi
+  [[ -n $any ]] || echo "最近的失敗：沒有"
+}
+
+# 列出本機的批次名稱。多層資料夾用 __ 接起來，和 batch-sync.sh 相同
+local_batches() {   # 資料夾、第幾層
+  local d path paths next
+  shopt -s nullglob
+  paths=("$1"/*/)
+  for ((d = 1; d < $2; d++)); do
+    next=(); for path in ${paths[@]+"${paths[@]}"}; do next+=("$path"*/); done
+    paths=(${next[@]+"${next[@]}"})
+  done
+  for path in ${paths[@]+"${paths[@]}"}; do path=${path%/}; path=${path#"$1"/}; echo "${path//\//__}"; done
+}
+recorded() {   # 資料夾、副檔名：有這種紀錄的批次
+  local f
+  shopt -s nullglob
+  for f in "$1"/*."$2"; do f=${f##*/}; echo "${f%."$2"}"; done
+}
+
+# 一批的傳送狀態：RANK 排序（0 失敗、1 沒完成、2 完成、9 舊資料）、WORD 狀態、AT 時間、REASON 原因
+sync_state() {   # 批次、這台有沒有這個資料夾
+  local f=$STATE/wgs-sync/$1 rc=0
+  RANK=1; WORD=還沒檢查; AT=-; REASON=
+  if [[ ! $1 =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then RANK=0; WORD=失敗，要人工處理; REASON="批次名稱只能用英數字、點、底線、減號"; return; fi
+  if [[ $1 == "$CUR_SYNC" ]]; then RANK=0; WORD=傳送中; return; fi
+  if [[ $2 == y && -s $f.last ]]; then
+    { read -r rc; read -r REASON; } < "$f.last"
+    AT=$(time_of "$f.last"); REASON=${REASON:-沒有寫原因，請看日誌}
+    if [[ $rc == 10 ]]; then WORD=還沒寫完; AT=-
+    else RANK=0; WORD=失敗，下一輪會再試; [[ $REASON != *人工* ]] || WORD=失敗，要人工處理; fi
+  elif [[ -e $f.done ]]; then RANK=2; WORD="已放到 NAS"; AT=$(time_of "$f.done")
+  elif [[ -n $SINCE && -e $f.old && $(< "$f.old") == "$SINCE" ]]; then RANK=9; fi
+}
+fetch_state() {   # 一批的取回狀態，結果同上
+  local f=$STATE/wgs-fetch/$1
+  RANK=1; WORD=-; AT=-; REASON=
+  if [[ $1 == "$CUR_FETCH" ]]; then RANK=0; WORD=取回中; return; fi
+  if [[ -e $f.done ]]; then RANK=2; WORD=$(time_of "$f.done"); AT=$WORD; return; fi
+  [[ -s $f.last || -e $f.failed ]] || return
+  RANK=0; WORD=失敗，下一輪會再試
+  [[ ! -s $f.last ]] || { read -r _; read -r REASON; } < "$f.last"
+  if [[ -e $f.failed ]]; then WORD=失敗，要人工處理; AT=$(time_of "$f.failed"); REASON=${REASON:-核對不通過}; else AT=$(time_of "$f.last"); fi
+}
+
+show_batches() {
+  local src=$RUNS depth=$RUN_DEPTH b here n rows='' why='' total=0 old=0 max=20 rank at word at2 word2 reason c1 c2 c3
+  [[ $ROLE == p2i ]] || { src=$RESULTS; depth=1; }
+  local dirs; dirs=$(local_batches "$src" "$depth")
+  while IFS= read -r b; do
+    [[ -n $b ]] || continue
+    here=n; [[ $'\n'$dirs$'\n' != *$'\n'"$b"$'\n'* ]] || here=y
+    sync_state "$b" "$here"
+    ((RANK != 9)) || { old=$((old + 1)); continue; }
+    rank=$RANK at=$AT word=$WORD reason=$REASON
+    if [[ $ROLE == p2i ]]; then
+      n=-; [[ ! -s $STATE/wgs-sync/$b.sha256 ]] || n=$(grep -c '' "$STATE/wgs-sync/$b.sha256")
+      c1=$n c2=$word c3=$at
+    else
+      [[ $here == y || $rank == 2 ]] && c2=有 || c2=還沒有
+      [[ $here == y || $rank != 1 ]] || word=-
+      [[ $rank != 2 ]] || word=$at
+      word2=$word at2=$at; fetch_state "$b"
+      c1=$WORD c3=$word2
+      [[ -z $REASON ]] || reason="$REASON${reason:+；$reason}"
+      ((RANK != 0)) || rank=0
+      [[ $at2 != - ]] && at=$at2 || at=$AT
+    fi
+    rows+="$rank|$at|$b|$c1|$c2|$c3|$reason"$'\n'; total=$((total + 1))
+  done <<< "$({ printf '%s\n' "$dirs"; recorded "$STATE/wgs-sync" done; [[ $ROLE != hpe ]] || { recorded "$STATE/wgs-fetch" done; recorded "$STATE/wgs-fetch" failed; recorded "$STATE/wgs-fetch" last; }; } | sort -u)"
+  if ((total == 0)); then echo "還沒有任何批次"; else
+    if [[ $ROLE == p2i ]]; then pad 批次 28; pad 檔案數 10; pad 狀態 24; echo 時間
+    else pad 批次 28; pad "從 NAS 取回" 24; pad 分析成果 12; echo "成果放到 NAS"; fi
+    while IFS='|' read -r rank at b c1 c2 c3 reason; do
+      if [[ $ROLE == p2i ]]; then pad "$b" 28; pad "$c1" 10; pad "$c2" 24; else pad "$b" 28; pad "$c1" 24; pad "$c2" 12; fi
+      echo "$c3"
+      [[ -z $reason ]] || why+="  ${b}：${reason}"$'\n'
+    done <<< "$(printf '%s' "$rows" | sort -t'|' -k1,1n -k2,2r -k3,3 | head -n "$max")"
+    ((total <= max)) || printf '\n%s\n' "只列出 $max 批，另外還有 $((total - max)) 批"
+    [[ -z $why ]] || printf '\n沒完成的原因：\n%s' "$why"
+  fi
+  ((old == 0)) || printf '\n%s\n' "另外有 $old 批是 $SINCE 以前的舊資料，不會傳送"
+  printf '\n%s\n' "這是主機自己的紀錄。事後在 NAS 上刪除的資料，仍會顯示已完成"
+  show_loose "$src" "$depth"
+  if [[ $ROLE == p2i && -s $STATE/wgs-sync/depth.hint && -n $(< "$STATE/wgs-sync/depth.hint") ]]; then
+    printf '\n%s\n' "注意：完成檔不在第 $RUN_DEPTH 層的批次資料夾裡，請檢查 RUN_DEPTH：$(< "$STATE/wgs-sync/depth.hint")"
+  fi
+}
+
+# 沒有放進批次資料夾的檔案不會被傳送，所以要提醒
+show_loose() {   # 資料夾、第幾層
+  local list n
+  list=$(find "$1" -mindepth 1 -maxdepth "$2" -type f ! -name '.*' 2> /dev/null | sort)
+  [[ -n $list ]] || return 0
+  n=$(grep -c '' <<< "$list")
+  printf '\n%s\n' "注意：有 $n 個檔案沒有放在批次資料夾裡，不會被傳送。請每一批各放一個資料夾，例如 $1/run001："
+  head -n 3 <<< "$list" | sed 's/^/  /'
+  ((n <= 3)) || echo "  （只列出 3 個）"
+}
+
+show_settings() {
+  local v basic more=()
+  basic=(ROLE NAS_IP SPACE1 RUNS RUN_DEPTH); [[ $ROLE == p2i ]] || basic=(ROLE NAS_IP SPACE1 SPACE2 WORK RESULTS)
+  basic+=(DONE_FILE SINCE EVERY BWLIMIT READ_LIMIT)
+  for v in "${basic[@]}"; do
+    case $v:${!v} in
+      DONE_FILE:) echo "DONE_FILE=（空白，改看 $QUIET_MINUTES 分鐘沒有變動）" ;;
+      SINCE:) ;;
+      BWLIMIT:0|READ_LIMIT:0) echo "$v=0（不限速）" ;;
+      *) echo "$v=${!v}" ;;
+    esac
+  done
+  for v in MOUNT1 MOUNT2 STABLE_CHECKS STABLE_INTERVAL RESERVE_GIB WATCH_SECONDS WARN_REPEAT NAS_CHMOD NFS_EXTRA FAKE QUIET_MINUTES; do
+    [[ $ROLE == p2i && $v == MOUNT2 || ${!v} == "$(defaults; echo "${!v}")" ]] || more+=("$v=${!v}")
+  done
+  [[ ${#more[@]} -eq 0 ]] || { printf '\n進階設定（只列出改過的）：\n'; printf '%s\n' "${more[@]}"; }
+}
+
 do_status() {
-  local v m
+  local m on=
   load
-  echo "── 工具位置與版本"; echo "${HERE}（${VERSION}）"
+  title 目前狀況; show_summary
+  title 每一批的狀態; show_batches
+  title 工具位置與版本; echo "${HERE}（${VERSION}）"
   if [[ -e $ETC/systemd/system/wgs-sync.service ]] && ! same_home; then echo "注意：排程執行的不是這個資料夾。請在這裡依序執行 disable、mount、install、enable"; fi
-  echo "── 設定"; for v in "${VARS[@]}"; do if [[ -n ${!v} ]]; then echo "$v=$(shown "$v" "${!v}")"; else echo "$v="; fi; done
-  echo "── 掛載"
+  title 設定; show_settings
+  title 掛載
   for m in "$MOUNT1" "$MOUNT2"; do [[ $ROLE == p2i && $m == "$MOUNT2" ]] || echo "$m ← $(source_of "$m" | grep . || echo 尚未掛載，用到時會自動掛載)"; done
-  echo "── 誰能進入 NAS 空間（應為 root 700）"; stat -c '%U %a' "$GATE" 2> /dev/null || echo "還沒建立"
-  echo "── 有 sudo 權限的帳號（sudo 群組）"; getent group sudo | cut -d: -f4
-  echo "── 排程"; systemctl list-timers --all 'wgs-*' --no-pager
-  echo "── 最近的傳送紀錄"; tail -n 10 /var/log/wgs-sync.log 2> /dev/null | tr -d '\000' || true
-  notify_on || echo "── 沒有設定失敗通知"
-  [[ $ROLE != hpe ]] || { echo "── 最近的取回紀錄"; tail -n 10 /var/log/wgs-fetch.log 2> /dev/null | tr -d '\000' || true; }
+  title "誰能進入 NAS 空間（應為 root 700）"; stat -c '%U %a' "$GATE" 2> /dev/null || echo "還沒建立"
+  title "有 sudo 權限的帳號（sudo 群組）"; getent group sudo | cut -d: -f4
+  title 排程
+  for m in "${TIMERS[@]}"; do ! systemctl is-active --quiet "$m.timer" || on=1; done
+  if [[ -n $on ]]; then systemctl list-timers --all 'wgs-*' --no-pager; else echo "沒有啟用，不會自動執行。要啟用請執行 enable"; fi
+  title 失敗通知
+  if notify_on; then
+    [[ -z $NOTIFY_URL ]] || echo "webhook：已設定（不顯示網址）"
+    [[ -z $NOTIFY_MAIL ]] || echo "寄信到 ${NOTIFY_MAIL}，寄件人 ${NOTIFY_FROM:-$NOTIFY_MAIL}，郵件主機 $SMTP_SERVER"
+  else echo "沒有設定，要自己定期執行 status 查看"; fi
+  title "日誌位置（要查原因時再看）"
+  echo "傳送：$LOGS/wgs-sync.log"
+  [[ $ROLE != hpe ]] || echo "取回：$LOGS/wgs-fetch.log"
+  [[ $ROLE != hpe || $FAKE != y ]] || echo "模擬分析：$LOGS/wgs-analysis.log"
+  ! notify_on || echo "通知：$LOGS/wgs-notify.log"
+  printf '\n%s\n' "看最近 20 行：sudo tail -n 20 $LOGS/wgs-sync.log"
 }
 
 menu() {

@@ -49,7 +49,8 @@ problem() {
   since=$(show "$1" ExecMainStartTimestamp | awk '{ print $2, $3 }')
   [[ $since == ????-??-??\ * ]] || return 1   # 開機後還沒跑過
   state=$(show "$1" ActiveState)
-  nas=$(tail -n 2000 "$2" 2> /dev/null | tr -d '\000' | awk -v s="$since" 'substr($0, 1, 19) >= s && /警告：NAS 沒有回應/ { d = 1 } substr($0, 1, 19) >= s && /NAS 已恢復回應/ { d = 0 } END { print d + 0 }')
+  # 日誌每週換新檔，剛換過時原因還在前一個檔（.1），所以兩個都看
+  nas=$(tail -qn 2000 "$2.1" "$2" 2> /dev/null | tr -d '\000' | awk -v s="$since" 'substr($0, 1, 19) >= s && /警告：NAS 沒有回應/ { d = 1 } substr($0, 1, 19) >= s && /NAS 已恢復回應/ { d = 0 } END { print d + 0 }')
   if [[ $state == activating ]]; then
     if [[ $nas == 1 ]]; then KEY="NAS 沒有回應，傳輸停住等待中。請通知 NAS 管理者"; return 0; fi
     [[ $3 == "NAS 沒有回應"* ]] && { KEY=; return 0; }
@@ -60,7 +61,7 @@ problem() {
     [[ $(show "$1" ExecMainStatus) != 30 ]] || return 1   # 撞到手動執行，沒有真的跑
     KEY=; return 0
   fi
-  KEY=$(tail -n 2000 "$2" 2> /dev/null | tr -d '\000' | awk -v s="$since" 'substr($0, 1, 10) ~ /^[0-9]+-[0-9]+-[0-9]+$/ && substr($0, 1, 19) >= s && /失敗|異常/ { print substr($0, 21) }' | head -n 10)
+  KEY=$(tail -qn 2000 "$2.1" "$2" 2> /dev/null | tr -d '\000' | awk -v s="$since" 'substr($0, 1, 10) ~ /^[0-9]+-[0-9]+-[0-9]+$/ && substr($0, 1, 19) >= s && /失敗|異常/ { print substr($0, 21) }' | head -n 10)
   KEY=${KEY:-程式沒有正常結束（${result}），日誌沒有寫原因}
 }
 
