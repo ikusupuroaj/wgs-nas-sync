@@ -462,6 +462,7 @@ run105                      6         已放到 NAS              2026-12-31 17:4
 | `/etc/wgs-kit.conf` | 你填的設定，只有 root 能讀 |
 | `/etc/fstab` | 只增減標示 `wgs-kit` 的區塊。原檔備份在 `/etc/fstab.before-wgs-kit` |
 | `/etc/wgs-sync.conf`、`/etc/wgs-fetch.conf`、`/etc/wgs-notify.conf`、`/etc/systemd/system/wgs-*` | 由設定產生。**不要直接改，下次安裝會被蓋掉** |
+| `/etc/logrotate.d/wgs-kit` | 日誌輪替設定，由 `install` 產生 |
 | `/usr/local/bin/` | 放捷徑，指向工具資料夾裡的程式 |
 | `WORK`、`RESULTS` | 只有 HPE：資料夾不存在時建立 |
 | `/mnt/wgs` | 建立並設成只有 root 能進入 |
